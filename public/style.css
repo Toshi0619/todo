@@ -153,3 +153,5 @@ main { max-width: 640px; margin: 0 auto; padding: 16px; }
   padding: 4px;
 }
 .list-footer button:not(:disabled):hover { color: var(--danger); }
+
+.mode-note { margin-top: 24px; color: var(--muted); font-size: 0.75rem; text-align: center; }

@@ -15,6 +15,14 @@ npm test         # API テスト（node:test）
 - `PORT` — ポート番号（デフォルト `3001`）
 - `DATA_FILE` — 保存先の JSON ファイル（デフォルト `data/todos.json`、Git 管理外）
 
+## GitHub Pages 版
+
+https://toshi0619.github.io/todo/
+
+`main` に push すると `.github/workflows/pages.yml` がテストを実行し、通れば `public/` を GitHub Pages にデプロイする。
+
+Pages にはサーバーが無いので、フロントエンドは起動時に `/api/todos` を確認し、API が無ければ（404）データをブラウザの `localStorage`（キー `todo:items`）に保存する。この場合、データは端末・ブラウザごとに別になる。
+
 ## 機能
 
 - Todo の追加（期限は任意）、完了切り替え、編集（ダブルクリック or ✎）、削除

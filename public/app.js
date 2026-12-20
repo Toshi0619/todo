@@ -9,6 +9,7 @@ const dueInput = $("#new-due");
 const footerEl = $("#list-footer");
 const remainingEl = $("#remaining");
 const clearBtn = $("#clear-done");
+const modeNoteEl = $("#mode-note");
 
 const FILTERS = {
   all: () => true,
@@ -43,6 +44,10 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// ---------- 保存先 ----------
+// Node サーバー経由で動いていればサーバーの API、GitHub Pages などの静的ホスティングでは
+// API が無い（404）ので localStorage に保存する。どちらも同じインターフェースにそろえる。
+
 async function api(method, url, body) {
   const res = await fetch(url, {
     method,
@@ -53,6 +58,99 @@ async function api(method, url, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `エラーが発生しました (${res.status})`);
   return data;
+}
+
+const serverBackend = {
+  mode: "server",
+  list: () => api("GET", "/api/todos"),
+  add: (input) => api("POST", "/api/todos", input),
+  update: (id, patch) => api("PATCH", `/api/todos/${id}`, patch),
+  remove: (id) => api("DELETE", `/api/todos/${id}`),
+  clearDone: () => api("DELETE", "/api/todos?done=true").then((r) => r.removed),
+};
+
+const STORAGE_KEY = "todo:items";
+
+const localBackend = (() => {
+  const read = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  };
+  const write = (list) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch {
+      throw new Error("ブラウザに保存できませんでした（プライベートモードや容量不足の可能性があります）");
+    }
+  };
+  const checkTitle = (value) => {
+    const title = String(value ?? "").trim();
+    if (!title) throw new Error("やることを入力してください");
+    if (title.length > 200) throw new Error("やることは 200 文字以内で入力してください");
+    return title;
+  };
+  const indexOf = (list, id) => {
+    const i = list.findIndex((t) => t.id === id);
+    if (i < 0) throw new Error("Todo が見つかりません");
+    return i;
+  };
+
+  return {
+    mode: "local",
+    list: async () => read(),
+    add: async ({ title, due }) => {
+      const todo = { id: crypto.randomUUID(), title: checkTitle(title), done: false, due: due || null, createdAt: new Date().toISOString() };
+      write([...read(), todo]);
+      return todo;
+    },
+    update: async (id, patch) => {
+      const list = read();
+      const i = indexOf(list, id);
+      const next = { ...patch };
+      if ("title" in next) next.title = checkTitle(next.title);
+      if ("due" in next) next.due = next.due || null;
+      list[i] = { ...list[i], ...next };
+      write(list);
+      return list[i];
+    },
+    remove: async (id) => {
+      const list = read();
+      indexOf(list, id);
+      write(list.filter((t) => t.id !== id));
+    },
+    clearDone: async () => {
+      const list = read();
+      const next = list.filter((t) => !t.done);
+      write(next);
+      return list.length - next.length;
+    },
+  };
+})();
+
+async function detectBackend() {
+  let res;
+  try {
+    res = await fetch("/api/todos");
+  } catch {
+    return localBackend; // サーバーに届かない（file:// など）
+  }
+  if (res.ok && res.headers.get("content-type")?.includes("application/json")) return serverBackend;
+  if (res.status === 404 || res.status === 405) return localBackend; // 静的ホスティング
+  throw new Error(`サーバーに接続できませんでした (${res.status})`);
+}
+
+// 判定に失敗したら次回また判定し直す
+let backendPromise = null;
+function getBackend() {
+  backendPromise ??= detectBackend().catch((err) => {
+    backendPromise = null;
+    throw err;
+  });
+  return backendPromise;
 }
 
 function showError(err) {
@@ -148,7 +246,9 @@ function render() {
 async function load({ quiet = false } = {}) {
   if (!quiet) statusEl.textContent = "読み込み中…";
   try {
-    todos = await api("GET", "/api/todos");
+    const backend = await getBackend();
+    modeNoteEl.hidden = backend.mode !== "local";
+    todos = await backend.list();
     loaded = true;
     clearStatus();
   } catch (err) {
@@ -159,7 +259,7 @@ async function load({ quiet = false } = {}) {
 
 async function updateTodo(id, patch) {
   try {
-    const updated = await api("PATCH", `/api/todos/${id}`, patch);
+    const updated = await (await getBackend()).update(id, patch);
     todos = todos.map((t) => (t.id === id ? updated : t));
     clearStatus();
     return true;
@@ -189,7 +289,7 @@ addForm.addEventListener("submit", async (e) => {
   const btn = addForm.querySelector("button");
   btn.disabled = true;
   try {
-    const todo = await api("POST", "/api/todos", { title, due: dueInput.value || null });
+    const todo = await (await getBackend()).add({ title, due: dueInput.value || null });
     todos.push(todo);
     addForm.reset();
     clearStatus();
@@ -219,7 +319,7 @@ listEl.addEventListener("click", async (e) => {
   if (e.target.closest(".cancel")) return stopEdit();
   if (e.target.closest(".delete")) {
     try {
-      await api("DELETE", `/api/todos/${id}`);
+      await (await getBackend()).remove(id);
       todos = todos.filter((t) => t.id !== id);
       clearStatus();
     } catch (err) {
@@ -248,7 +348,7 @@ clearBtn.addEventListener("click", async () => {
   const count = todos.filter((t) => t.done).length;
   if (!count || !confirm(`完了済みの ${count} 件を削除しますか？`)) return;
   try {
-    await api("DELETE", "/api/todos?done=true");
+    await (await getBackend()).clearDone();
     todos = todos.filter((t) => !t.done);
     clearStatus();
   } catch (err) {
@@ -265,6 +365,11 @@ window.addEventListener("hashchange", () => {
 // 別タブ・別端末での変更を、タブに戻ってきたときに反映する
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !editingId) load({ quiet: true });
+});
+
+// localStorage 保存時は、同じブラウザの別タブでの変更をすぐ反映する
+window.addEventListener("storage", (e) => {
+  if (e.key === STORAGE_KEY && !editingId) load({ quiet: true });
 });
 
 load();
