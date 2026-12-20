@@ -1,0 +1,155 @@
+:root {
+  --bg: #f4f5f7;
+  --card: #fff;
+  --text: #1b1d21;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --accent: #4f46e5;
+  --accent-text: #fff;
+  --danger: #dc2626;
+  --warn: #d97706;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121418;
+    --card: #1d2026;
+    --text: #e8eaed;
+    --muted: #9aa0a6;
+    --border: #2d3139;
+    --accent: #818cf8;
+    --accent-text: #121418;
+    --danger: #f87171;
+    --warn: #fbbf24;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+
+.top {
+  background: var(--accent);
+  color: var(--accent-text);
+  padding: 16px;
+  text-align: center;
+}
+.top h1 { margin: 0; font-size: 1.5rem; }
+
+main { max-width: 640px; margin: 0 auto; padding: 16px; }
+
+/* ---------- 追加フォーム ---------- */
+.add-form, .edit-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.add-form input, .edit-form input {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.add-form input[type="text"], .edit-form input[type="text"] { flex: 1 1 220px; min-width: 0; }
+.add-form input:focus, .edit-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.add-form button, .edit-form button[type="submit"] {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* ---------- フィルタ ---------- */
+.filters { display: flex; gap: 4px; margin: 16px 0 8px; border-bottom: 1px solid var(--border); }
+.filters a {
+  padding: 8px 14px;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+.filters a.active { color: var(--accent); border-bottom-color: var(--accent); }
+.filters .count {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--text);
+  font-size: 0.75rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.status { min-height: 1.2em; margin: 4px 0; color: var(--muted); font-size: 0.85rem; }
+.status.error { color: var(--danger); font-weight: 600; }
+.empty { color: var(--muted); text-align: center; padding: 32px 0; }
+
+/* ---------- リスト ---------- */
+.list { list-style: none; margin: 0; padding: 0; }
+.todo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+/* 左ボーダーを太くしたぶん padding を減らして、チェックボックスの位置を揃える */
+.todo.overdue { border-left: 4px solid var(--danger); padding-left: 9px; }
+.todo.today, .todo.soon { border-left: 4px solid var(--warn); padding-left: 9px; }
+.toggle { width: 20px; height: 20px; flex: none; accent-color: var(--accent); cursor: pointer; }
+.body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.title { overflow-wrap: anywhere; cursor: text; }
+.due { font-size: 0.75rem; color: var(--muted); }
+.todo.overdue .due { color: var(--danger); font-weight: 600; }
+.todo.today .due, .todo.soon .due { color: var(--warn); font-weight: 600; }
+.todo.done .title { text-decoration: line-through; color: var(--muted); }
+.todo.done { opacity: 0.75; }
+
+.icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+}
+.icon:hover { background: var(--bg); color: var(--text); }
+.icon.delete:hover { color: var(--danger); }
+
+.todo.editing { padding: 8px; }
+.edit-form { flex: 1; }
+.edit-form .cancel {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+}
+
+/* ---------- フッター ---------- */
+.list-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.list-footer[hidden] { display: none; }
+.list-footer button {
+  border: none;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+  padding: 4px;
+}
+.list-footer button:not(:disabled):hover { color: var(--danger); }
